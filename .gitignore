@@ -1,0 +1,13 @@
+# Raw datasets (must remain outside Git)
+Missing_modality/data/raw/
+data/raw/
+
+# Python cache & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+.DS_Store
