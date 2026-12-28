@@ -1,4 +1,4 @@
-"""Shared Streamlit session state management for dataset playback and simulation."""
+"""Shared Streamlit session state management for genuine WESAD playback and executable simulations."""
 
 from __future__ import annotations
 
@@ -13,20 +13,42 @@ from src.data_loader import (
     load_bidmc_record,
     load_wesad_subject,
 )
-from src.missing_modality import (
-    DegradationType,
-    ModalitySimulationConfig,
-    SimulationConfig,
-    simulate_missing_and_degradation,
-)
+from src.missing_modality import SimulationConfig
 from src.preprocessing import SynchronisedWindow, segment_multimodal_recording
-from src.reliability import ReliabilityAssessment, ReliabilityPolicy, assess_reliability
-from src.signal_quality import ModalityQualityReport, assess_window_quality
+from src.reliability import ReliabilityPolicy, assess_reliability
+from src.signal_quality import assess_window_quality
+
+
+APP_VERSION = "v1.0.0"
+
+
+def default_sim_execution() -> Dict[str, Any]:
+    return {
+        "status": "Not executed",
+        "sim_id": None,
+        "timestamp": None,
+        "subject_id": None,
+        "window_idx": None,
+        "window_sec": None,
+        "window_overlap": None,
+        "scenario_name": None,
+        "config": None,
+        "genuine_window": None,
+        "genuine_sqa": None,
+        "sim_result": None,
+        "sim_sqa": None,
+        "sim_reliability": None,
+        "error": None,
+    }
 
 
 def ensure_session_defaults() -> None:
     if "sim_config" not in st.session_state:
         st.session_state["sim_config"] = SimulationConfig()
+    if "sim_scenario_name" not in st.session_state:
+        st.session_state["sim_scenario_name"] = "All modalities available"
+    if "sim_execution" not in st.session_state:
+        st.session_state["sim_execution"] = default_sim_execution()
     if "window_sec" not in st.session_state:
         st.session_state["window_sec"] = 10.0
     if "window_overlap" not in st.session_state:
@@ -72,8 +94,8 @@ def cached_load_bidmc_windows(
     return rec, windows
 
 
-def get_active_window_context() -> Dict[str, Any]:
-    """Return active genuine window, simulated window, SQA reports, and reliability assessment."""
+def get_genuine_window_context() -> Dict[str, Any]:
+    """Return active genuine WESAD/BIDMC recording, windows, current window, SQA, and reliability."""
     ensure_session_defaults()
     status = get_dataset_status("data/raw")
     rec: Optional[SubjectRecording] = None
@@ -104,16 +126,14 @@ def get_active_window_context() -> Dict[str, Any]:
             "recording": rec,
             "windows": [],
             "genuine_window": None,
-            "sim_result": None,
             "quality_reports": None,
             "reliability": None,
         }
 
     idx = min(st.session_state["selected_window_idx"], len(windows) - 1)
+    st.session_state["selected_window_idx"] = idx
     genuine_win = windows[idx]
-    sim_cfg: SimulationConfig = st.session_state["sim_config"]
-    sim_res = simulate_missing_and_degradation(genuine_win, sim_cfg)
-    sqa = assess_window_quality(sim_res.window)
+    sqa = assess_window_quality(genuine_win)
     rel = assess_reliability(sqa, probabilities=None, policy=st.session_state["reliability_policy"])
 
     return {
@@ -121,7 +141,49 @@ def get_active_window_context() -> Dict[str, Any]:
         "recording": rec,
         "windows": windows,
         "genuine_window": genuine_win,
-        "sim_result": sim_res,
         "quality_reports": sqa,
         "reliability": rel,
     }
+
+
+def get_effective_assessment_context(prefer_simulation: bool = True) -> Dict[str, Any]:
+    """Return assessment context from the latest executed simulation (if any) or genuine baseline."""
+    genuine_ctx = get_genuine_window_context()
+    sim_exec = st.session_state.get("sim_execution", default_sim_execution())
+
+    if (
+        prefer_simulation
+        and sim_exec.get("status") == "Completed"
+        and sim_exec.get("sim_sqa") is not None
+    ):
+        # Re-evaluate reliability with current ReliabilityPolicy so threshold changes reflect immediately
+        sim_sqa = sim_exec["sim_sqa"]
+        rel = assess_reliability(
+            sim_sqa,
+            probabilities=None,
+            policy=st.session_state["reliability_policy"],
+            provenance_map=sim_exec.get("provenance_map"),
+            reconstruction_metrics=sim_exec.get("recon_metrics_map"),
+        )
+        return {
+            **genuine_ctx,
+            "source_mode": "Executed Simulation",
+            "sim_execution": sim_exec,
+            "active_window": sim_exec["sim_result"].window,
+            "sim_result": sim_exec["sim_result"],
+            "quality_reports": sim_sqa,
+            "reliability": rel,
+        }
+
+    return {
+        **genuine_ctx,
+        "source_mode": "Genuine Baseline",
+        "sim_execution": sim_exec,
+        "active_window": genuine_ctx["genuine_window"],
+        "sim_result": None,
+    }
+
+
+def get_active_window_context() -> Dict[str, Any]:
+    """Backward-compatible helper returning effective context."""
+    return get_effective_assessment_context(prefer_simulation=True)

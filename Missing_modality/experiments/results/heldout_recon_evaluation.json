@@ -1,0 +1,271 @@
+{
+  "train_val_subjects": [
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6",
+    "S7",
+    "S8",
+    "S9",
+    "S10",
+    "S11"
+  ],
+  "heldout_test_subjects": [
+    "S13",
+    "S14",
+    "S15",
+    "S16",
+    "S17"
+  ],
+  "n_train_val_windows": 958,
+  "n_heldout_windows": 557,
+  "models": {
+    "ecg": {
+      "model_id": "RECON-ECG-CORR_-20261227-223909",
+      "model_type": "corr_loss_temporal_fir",
+      "input_modalities": [
+        "ppg",
+        "acc"
+      ],
+      "val_cv_metrics": {
+        "mae": 0.12624348096795476,
+        "rmse": 0.21106213213496247,
+        "pearson_r": 0.014365282785377475,
+        "r2": -0.01016578087449771,
+        "snr_db": -0.043924382825076415,
+        "n_samples": 306560,
+        "std_ref": 0.20999743719141772,
+        "std_pred": 0.024387683985413463,
+        "std_ratio": 0.11613324577417279,
+        "std_diff": -0.18560975320600426,
+        "lag_sec": 0.9375
+      },
+      "heldout_overall": {
+        "n_windows": 75,
+        "mae": 0.1421,
+        "rmse": 0.2795,
+        "pearson_r": 0.0551,
+        "r2": 0.0015,
+        "std_ratio": 0.0888,
+        "lag_sec": 0.2008
+      },
+      "heldout_by_subject": [
+        {
+          "subject_id": "S13",
+          "n_windows": 15,
+          "mae": 0.1213,
+          "rmse": 0.2353,
+          "pearson_r": 0.0358,
+          "r2": -0.0029,
+          "std_ratio": 0.0992,
+          "lag_sec": 0.162
+        },
+        {
+          "subject_id": "S14",
+          "n_windows": 15,
+          "mae": 0.1575,
+          "rmse": 0.2887,
+          "pearson_r": 0.0728,
+          "r2": 0.0046,
+          "std_ratio": 0.0921,
+          "lag_sec": 0.159
+        },
+        {
+          "subject_id": "S15",
+          "n_windows": 15,
+          "mae": 0.1441,
+          "rmse": 0.2933,
+          "pearson_r": 0.0271,
+          "r2": -0.0029,
+          "std_ratio": 0.0868,
+          "lag_sec": 0.2425
+        },
+        {
+          "subject_id": "S16",
+          "n_windows": 15,
+          "mae": 0.1652,
+          "rmse": 0.3144,
+          "pearson_r": 0.0865,
+          "r2": 0.0078,
+          "std_ratio": 0.0778,
+          "lag_sec": 0.173
+        },
+        {
+          "subject_id": "S17",
+          "n_windows": 15,
+          "mae": 0.1224,
+          "rmse": 0.266,
+          "pearson_r": 0.0535,
+          "r2": 0.0011,
+          "std_ratio": 0.0881,
+          "lag_sec": 0.2674
+        }
+      ]
+    },
+    "ppg": {
+      "model_id": "RECON-PPG-CORR_-20261227-223924",
+      "model_type": "corr_loss_temporal_fir",
+      "input_modalities": [
+        "ecg",
+        "acc"
+      ],
+      "val_cv_metrics": {
+        "mae": 28.645303250116548,
+        "rmse": 49.90189201078041,
+        "pearson_r": 0.11072561855843992,
+        "r2": -0.0025497818307780307,
+        "snr_db": -0.011058825048053085,
+        "n_samples": 306560,
+        "std_ref": 49.83839394588551,
+        "std_pred": 11.575396780292227,
+        "std_ratio": 0.23225862359972016,
+        "std_diff": -38.262997165593276,
+        "lag_sec": -0.875
+      },
+      "heldout_overall": {
+        "n_windows": 75,
+        "mae": 34.2949,
+        "rmse": 49.0828,
+        "pearson_r": 0.3447,
+        "r2": 0.0806,
+        "std_ratio": 0.3156,
+        "lag_sec": -0.1117
+      },
+      "heldout_by_subject": [
+        {
+          "subject_id": "S13",
+          "n_windows": 15,
+          "mae": 47.3061,
+          "rmse": 70.0999,
+          "pearson_r": 0.2837,
+          "r2": 0.0962,
+          "std_ratio": 0.1861,
+          "lag_sec": 0.0187
+        },
+        {
+          "subject_id": "S14",
+          "n_windows": 15,
+          "mae": 27.8678,
+          "rmse": 35.5672,
+          "pearson_r": 0.4229,
+          "r2": 0.1404,
+          "std_ratio": 0.2426,
+          "lag_sec": 0.0
+        },
+        {
+          "subject_id": "S15",
+          "n_windows": 15,
+          "mae": 46.4041,
+          "rmse": 72.3577,
+          "pearson_r": 0.1239,
+          "r2": -0.2357,
+          "std_ratio": 0.4282,
+          "lag_sec": 0.0042
+        },
+        {
+          "subject_id": "S16",
+          "n_windows": 15,
+          "mae": 17.452,
+          "rmse": 23.7682,
+          "pearson_r": 0.4417,
+          "r2": 0.1959,
+          "std_ratio": 0.4407,
+          "lag_sec": -0.2458
+        },
+        {
+          "subject_id": "S17",
+          "n_windows": 15,
+          "mae": 32.4444,
+          "rmse": 43.6209,
+          "pearson_r": 0.4516,
+          "r2": 0.2064,
+          "std_ratio": 0.2805,
+          "lag_sec": -0.3354
+        }
+      ]
+    },
+    "acc": {
+      "model_id": "RECON-ACC-CORR_-20261227-223940",
+      "model_type": "corr_loss_temporal_fir",
+      "input_modalities": [
+        "ecg",
+        "ppg"
+      ],
+      "val_cv_metrics": {
+        "mae": 1.2253748156443185,
+        "rmse": 2.3038226496999643,
+        "pearson_r": -0.10936894630895828,
+        "r2": -0.04392614341192669,
+        "snr_db": 28.82188574475513,
+        "n_samples": 306560,
+        "std_ref": 2.254831829295294,
+        "std_pred": 0.2864467648910875,
+        "std_ratio": 0.1270368641995284,
+        "std_diff": -1.9683850644042065,
+        "lag_sec": 1.0
+      },
+      "heldout_overall": {
+        "n_windows": 75,
+        "mae": 1.7184,
+        "rmse": 2.8428,
+        "pearson_r": 0.0158,
+        "r2": -15.9328,
+        "std_ratio": 0.3137,
+        "lag_sec": 0.2154
+      },
+      "heldout_by_subject": [
+        {
+          "subject_id": "S13",
+          "n_windows": 15,
+          "mae": 2.432,
+          "rmse": 4.7357,
+          "pearson_r": -0.0093,
+          "r2": -5.477,
+          "std_ratio": 0.1696,
+          "lag_sec": 0.2625
+        },
+        {
+          "subject_id": "S14",
+          "n_windows": 15,
+          "mae": 1.5315,
+          "rmse": 2.1608,
+          "pearson_r": 0.0149,
+          "r2": -1.9395,
+          "std_ratio": 0.1953,
+          "lag_sec": 0.1021
+        },
+        {
+          "subject_id": "S15",
+          "n_windows": 15,
+          "mae": 1.794,
+          "rmse": 2.9399,
+          "pearson_r": -0.0027,
+          "r2": -2.7343,
+          "std_ratio": 0.2652,
+          "lag_sec": 0.3146
+        },
+        {
+          "subject_id": "S16",
+          "n_windows": 15,
+          "mae": 1.2043,
+          "rmse": 2.1823,
+          "pearson_r": 0.0536,
+          "r2": -1.0935,
+          "std_ratio": 0.2825,
+          "lag_sec": 0.1604
+        },
+        {
+          "subject_id": "S17",
+          "n_windows": 15,
+          "mae": 1.6304,
+          "rmse": 2.1953,
+          "pearson_r": 0.0224,
+          "r2": -68.4199,
+          "std_ratio": 0.6557,
+          "lag_sec": 0.2375
+        }
+      ]
+    }
+  }
+}

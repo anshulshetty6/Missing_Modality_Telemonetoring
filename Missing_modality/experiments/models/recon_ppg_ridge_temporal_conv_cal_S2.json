@@ -1,0 +1,58 @@
+{
+  "model_id": "CAL-S2-PPG-RIDG-20261227-171041",
+  "target_modality": "ppg",
+  "input_modalities": [
+    "ecg",
+    "acc"
+  ],
+  "model_type": "ridge_temporal_conv",
+  "calibration_subject": "S2",
+  "common_fs": 32.0,
+  "context_sec": 0.8,
+  "lag_step": 4,
+  "train_subjects": [
+    "S2"
+  ],
+  "cv_mode": "within_subject_calibration",
+  "seed": 42,
+  "timestamp_utc": "2026-12-27 17:10:41 UTC",
+  "overall_metrics": {
+    "mae": 34.042923689629255,
+    "rmse": 66.90893491080362,
+    "pearson_r": 0.19333042162398437,
+    "r2": 0.03737235135609296,
+    "snr_db": 0.16542288694918206,
+    "n_samples": 10560,
+    "std_ref": 68.19537956595762,
+    "std_pred": 13.067621617190364,
+    "std_ratio": 0.19162033704279557,
+    "std_diff": -55.12775794876726,
+    "lag_sec": 0.0625,
+    "subject_id": "S2",
+    "split": "future_unseen (33 win)"
+  },
+  "subject_metrics": [
+    {
+      "mae": 34.042923689629255,
+      "rmse": 66.90893491080362,
+      "pearson_r": 0.19333042162398437,
+      "r2": 0.03737235135609296,
+      "snr_db": 0.16542288694918206,
+      "n_samples": 10560,
+      "std_ref": 68.19537956595762,
+      "std_pred": 13.067621617190364,
+      "std_ratio": 0.19162033704279557,
+      "std_diff": -55.12775794876726,
+      "lag_sec": 0.0625,
+      "subject_id": "S2",
+      "split": "future_unseen (33 win)"
+    }
+  ],
+  "config": {
+    "calibration_subject": "S2",
+    "train_windows": 80,
+    "gap_windows": 1,
+    "test_windows": 33,
+    "train_fraction": 0.7
+  }
+}

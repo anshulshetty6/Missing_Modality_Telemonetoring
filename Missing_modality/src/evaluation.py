@@ -72,8 +72,20 @@ def compute_classification_metrics(
         "macro_f1": float(f1_score(y_t, y_p, average="macro", zero_division=0)),
         "confusion_matrix": confusion_matrix(y_t, y_p, labels=unique_labels).tolist(),
         "labels": [int(c) for c in unique_labels],
+        "per_class": {},
         "auroc": None,
     }
+
+    p_per = precision_score(y_t, y_p, labels=unique_labels, average=None, zero_division=0)
+    r_per = recall_score(y_t, y_p, labels=unique_labels, average=None, zero_division=0)
+    f_per = f1_score(y_t, y_p, labels=unique_labels, average=None, zero_division=0)
+    for idx_c, c_lbl in enumerate(unique_labels):
+        metrics["per_class"][str(int(c_lbl))] = {
+            "precision": float(p_per[idx_c]),
+            "recall": float(r_per[idx_c]),
+            "f1": float(f_per[idx_c]),
+            "support": int(np.sum(y_t == c_lbl)),
+        }
 
     if y_proba is not None and len(unique_labels) >= 2:
         try:
@@ -98,6 +110,7 @@ def run_subject_independent_benchmark(
     cv_mode: str = "loso",
     n_splits: int = 5,
     seed: int = 42,
+    X_degraded: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     """Run subject-independent CV comparing Complete, Modality-Dropout, and Late-Fusion models.
 
@@ -120,20 +133,25 @@ def run_subject_independent_benchmark(
 
     classes = sorted(np.unique(y).tolist())
     model_names = ["CompleteBaseline", "ModalityDropout", "LateFusion"]
+    scen_list = list(EVAL_SCENARIOS.keys())
+    if X_degraded is not None:
+        scen_list.append("Degraded Signals (Simulated)")
 
     # Collect out-of-fold predictions per model and scenario
     oof_preds: Dict[str, Dict[str, List[np.ndarray]]] = {
-        m: {s: [] for s in EVAL_SCENARIOS} for m in model_names
+        m: {s: [] for s in scen_list} for m in model_names
     }
     oof_probas: Dict[str, Dict[str, List[np.ndarray]]] = {
-        m: {s: [] for s in EVAL_SCENARIOS} for m in model_names
+        m: {s: [] for s in scen_list} for m in model_names
     }
     oof_y_true: List[np.ndarray] = []
+    oof_groups: List[np.ndarray] = []
 
     for train_idx, test_idx in splitter.split(X, y, groups):
         X_train, y_train = X[train_idx], y[train_idx]
         X_test, y_test = X[test_idx], y[test_idx]
         oof_y_true.append(y_test)
+        oof_groups.append(groups[test_idx])
 
         models = {
             "CompleteBaseline": CompleteMultimodalModel(backbone=backbone, seed=seed).fit(X_train, y_train),
@@ -154,26 +172,62 @@ def run_subject_independent_benchmark(
                 oof_preds[m_name][scen_name].append(preds)
                 oof_probas[m_name][scen_name].append(aligned)
 
+        if X_degraded is not None:
+            X_deg_test = X_degraded[test_idx]
+            for m_name, mdl in models.items():
+                probs = mdl.predict_proba(X_deg_test)
+                aligned = np.zeros((len(X_deg_test), len(classes)), dtype=np.float64)
+                for c_idx, c_val in enumerate(mdl.classes_):
+                    g_idx = classes.index(int(c_val))
+                    aligned[:, g_idx] = probs[:, c_idx]
+                preds = np.array([classes[i] for i in np.argmax(aligned, axis=1)])
+                oof_preds[m_name]["Degraded Signals (Simulated)"].append(preds)
+                oof_probas[m_name]["Degraded Signals (Simulated)"].append(aligned)
+
     y_all = np.concatenate(oof_y_true)
+    g_all = np.concatenate(oof_groups)
     results: Dict[str, Dict[str, Any]] = {m: {} for m in model_names}
     for m_name in model_names:
-        for scen_name in EVAL_SCENARIOS:
+        for scen_name in scen_list:
             y_p = np.concatenate(oof_preds[m_name][scen_name])
             y_pr = np.vstack(oof_probas[m_name][scen_name])
             results[m_name][scen_name] = compute_classification_metrics(
                 y_all, y_p, y_proba=y_pr, labels=classes
             )
 
+    # Subject-wise metrics for CompleteBaseline and ModalityDropout on Complete vs Missing ECG
+    subject_results: List[Dict[str, Any]] = []
+    for sid in sorted(np.unique(g_all).tolist()):
+        s_mask = g_all == sid
+        for m_name in model_names:
+            for scen_name in ("Complete (ECG+PPG+ACC)", "Missing ECG (PPG+ACC)"):
+                y_p_all = np.concatenate(oof_preds[m_name][scen_name])
+                sub_m = compute_classification_metrics(y_all[s_mask], y_p_all[s_mask], labels=classes)
+                subject_results.append(
+                    {
+                        "subject_id": str(sid),
+                        "model": m_name,
+                        "scenario": scen_name,
+                        "n_samples": sub_m["n_samples"],
+                        "accuracy": sub_m["accuracy"],
+                        "macro_f1": sub_m["macro_f1"],
+                    }
+                )
+
     return {
         "cv_mode": cv_mode,
         "backbone": backbone,
+        "seed": int(seed),
         "n_subjects": int(len(unique_groups)),
         "n_samples": int(len(y_all)),
         "classes": classes,
+        "scenarios": scen_list,
         "results": results,
+        "subject_results": subject_results,
         "oof_y_true": y_all.tolist(),
+        "oof_groups": [str(g) for g in g_all],
         "oof_probas": {
-            m: {s: np.vstack(oof_probas[m][s]).tolist() for s in EVAL_SCENARIOS}
+            m: {s: np.vstack(oof_probas[m][s]).tolist() for s in scen_list}
             for m in model_names
         },
     }

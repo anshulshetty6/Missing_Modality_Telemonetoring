@@ -1,0 +1,58 @@
+{
+  "model_id": "CAL-S2-PPG-CORR-20261227-171035",
+  "target_modality": "ppg",
+  "input_modalities": [
+    "ecg",
+    "acc"
+  ],
+  "model_type": "corr_loss_temporal_fir",
+  "calibration_subject": "S2",
+  "common_fs": 32.0,
+  "context_sec": 0.8,
+  "lag_step": 4,
+  "train_subjects": [
+    "S2"
+  ],
+  "cv_mode": "within_subject_calibration",
+  "seed": 42,
+  "timestamp_utc": "2026-12-27 17:10:35 UTC",
+  "overall_metrics": {
+    "mae": 34.24760212594471,
+    "rmse": 67.00592420426891,
+    "pearson_r": 0.18617324055361173,
+    "r2": 0.03457953317847995,
+    "snr_db": 0.15284118463501448,
+    "n_samples": 10560,
+    "std_ref": 68.19537956595762,
+    "std_pred": 13.30812462613619,
+    "std_ratio": 0.19514701305041585,
+    "std_diff": -54.88725493982143,
+    "lag_sec": 0.0625,
+    "subject_id": "S2",
+    "split": "future_unseen (33 win)"
+  },
+  "subject_metrics": [
+    {
+      "mae": 34.24760212594471,
+      "rmse": 67.00592420426891,
+      "pearson_r": 0.18617324055361173,
+      "r2": 0.03457953317847995,
+      "snr_db": 0.15284118463501448,
+      "n_samples": 10560,
+      "std_ref": 68.19537956595762,
+      "std_pred": 13.30812462613619,
+      "std_ratio": 0.19514701305041585,
+      "std_diff": -54.88725493982143,
+      "lag_sec": 0.0625,
+      "subject_id": "S2",
+      "split": "future_unseen (33 win)"
+    }
+  ],
+  "config": {
+    "calibration_subject": "S2",
+    "train_windows": 80,
+    "gap_windows": 1,
+    "test_windows": 33,
+    "train_fraction": 0.7
+  }
+}

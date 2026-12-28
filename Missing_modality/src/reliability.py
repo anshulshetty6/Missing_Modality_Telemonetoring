@@ -23,6 +23,15 @@ class ReliabilityOutcome(str, Enum):
     SYSTEM_UNAVAILABLE = "SYSTEM UNAVAILABLE"
 
 
+class ModalityProvenance(str, Enum):
+    """Explicit origin classification separating measured data from reconstructed outputs."""
+
+    GENUINE = "GENUINE"
+    DEGRADED = "DEGRADED"
+    RECONSTRUCTED = "RECONSTRUCTED"
+    MISSING = "MISSING"
+
+
 @dataclass
 class ReliabilityPolicy:
     """Configurable thresholds for evidence and reliability gating.
@@ -37,6 +46,8 @@ class ReliabilityPolicy:
     min_quality_score: float = 0.35
     confidence_threshold: float = 0.55
     max_entropy_threshold: float = 0.95  # normalised entropy in [0, 1]
+    min_reconstruction_r: float = 0.20  # minimum Pearson r for accepting a reconstructed signal as assisted evidence
+    allow_reconstructed_for_analysis: bool = True
 
 
 @dataclass
@@ -51,6 +62,9 @@ class ReliabilityAssessment:
     usable_count: int
     mean_quality_score: float
     completeness: float
+    reconstructed_modalities: List[str] = field(default_factory=list)
+    modality_provenance: Dict[str, str] = field(default_factory=dict)
+    reconstruction_suitable: Optional[bool] = None
     model_confidence: Optional[float] = None
     normalised_entropy: Optional[float] = None
     warnings: List[str] = field(default_factory=list)
@@ -61,31 +75,72 @@ def assess_reliability(
     quality_reports: Dict[str, ModalityQualityReport],
     probabilities: Optional[np.ndarray] = None,
     policy: Optional[ReliabilityPolicy] = None,
+    provenance_map: Optional[Dict[str, str]] = None,
+    reconstruction_metrics: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> ReliabilityAssessment:
-    """Evaluate system reliability from independent modality quality reports and optional model probabilities.
+    """Evaluate system reliability from independent modality quality reports, optional reconstruction provenance, and model probabilities.
 
-    Signal quality and prediction confidence are kept strictly separate:
-    high model confidence never overrides poor or missing signal quality.
+    Signal quality, reconstruction quality, and prediction confidence are kept strictly separate:
+    - High model confidence never overrides poor or missing signal quality.
+    - Reconstructed signals are never automatically treated as equivalent to genuine measurements.
     """
     pol = policy or ReliabilityPolicy()
 
     good_mods: List[str] = []
     degraded_mods: List[str] = []
+    reconstructed_mods: List[str] = []
     unavailable_mods: List[str] = []
+    mod_prov: Dict[str, str] = {}
     warnings: List[str] = []
     abstention_reasons: List[str] = []
+    recon_suitable: Optional[bool] = None
+
+    prov_in = provenance_map or {}
+    recon_in = reconstruction_metrics or {}
 
     for mod, rep in quality_reports.items():
+        if prov_in.get(mod) == "reconstructed":
+            reconstructed_mods.append(mod)
+            mod_prov[mod] = ModalityProvenance.RECONSTRUCTED.value
+            rm = recon_in.get(mod, {})
+            r_val = float(rm.get("pearson_r", 0.0)) if rm else 0.0
+            mae_val = rm.get("mae")
+            if not pol.allow_reconstructed_for_analysis:
+                warnings.append(f"{mod.upper()} is RECONSTRUCTED (disallowed by current policy).")
+                recon_suitable = False
+            elif rm and r_val < pol.min_reconstruction_r:
+                warnings.append(
+                    f"{mod.upper()} RECONSTRUCTED quality low (Pearson r={r_val:.3f} < {pol.min_reconstruction_r:.2f})."
+                )
+                recon_suitable = False
+            else:
+                mae_txt = f", MAE={mae_val:.4f}" if mae_val is not None else ""
+                warnings.append(
+                    f"{mod.upper()} is RECONSTRUCTED (not genuine; r={r_val:.3f}{mae_txt}). "
+                    "Treated as degraded/assisted evidence only."
+                )
+                if recon_suitable is None:
+                    recon_suitable = True
+            degraded_mods.append(mod)
+            continue
+
         if rep.status == QualityStatus.GOOD:
             good_mods.append(mod)
+            mod_prov[mod] = ModalityProvenance.GENUINE.value
         elif rep.status == QualityStatus.DEGRADED:
             degraded_mods.append(mod)
+            mod_prov[mod] = ModalityProvenance.DEGRADED.value
             warnings.append(f"{mod.upper()} degraded: {'; '.join(rep.reasons)}")
         else:
             unavailable_mods.append(mod)
+            mod_prov[mod] = ModalityProvenance.MISSING.value
             warnings.append(f"{mod.upper()} unavailable: {'; '.join(rep.reasons)}")
 
-    usable_mods = good_mods + degraded_mods
+    # Usable excludes reconstructed modalities if policy forbids them or quality failed
+    usable_mods = list(good_mods) + [
+        m for m in degraded_mods
+        if not (m in reconstructed_mods and recon_suitable is False)
+    ]
     usable_count = len(usable_mods)
 
     # Mean quality and completeness computed over all configured modalities
@@ -128,6 +183,9 @@ def assess_reliability(
             usable_count=0,
             mean_quality_score=mean_quality,
             completeness=completeness,
+            reconstructed_modalities=reconstructed_mods,
+            modality_provenance=mod_prov,
+            reconstruction_suitable=recon_suitable,
             model_confidence=model_conf,
             normalised_entropy=norm_entropy,
             warnings=warnings,
@@ -153,7 +211,6 @@ def assess_reliability(
         )
 
     if completeness < pol.min_completeness and usable_count < len(quality_reports):
-        # Only fail completeness if total data completeness across system is critically low
         usable_comp = float(np.mean([1.0 - quality_reports[m].missing_ratio for m in usable_mods]))
         if usable_comp < pol.min_completeness:
             abstention_reasons.append(
@@ -180,6 +237,9 @@ def assess_reliability(
             usable_count=usable_count,
             mean_quality_score=mean_quality,
             completeness=completeness,
+            reconstructed_modalities=reconstructed_mods,
+            modality_provenance=mod_prov,
+            reconstruction_suitable=recon_suitable,
             model_confidence=model_conf,
             normalised_entropy=norm_entropy,
             warnings=warnings,
@@ -187,7 +247,8 @@ def assess_reliability(
         )
 
     # 4. All evidence & confidence checks passed -> distinguish RELIABLE vs DEGRADED
-    if not degraded_mods and not unavailable_mods:
+    # Reconstructed signals NEVER yield RELIABLE_ANALYSIS as if all signals were genuine.
+    if not degraded_mods and not unavailable_mods and not reconstructed_mods:
         outcome = ReliabilityOutcome.RELIABLE_ANALYSIS
     else:
         outcome = ReliabilityOutcome.DEGRADED_ANALYSIS
@@ -201,6 +262,9 @@ def assess_reliability(
         usable_count=usable_count,
         mean_quality_score=mean_quality,
         completeness=completeness,
+        reconstructed_modalities=reconstructed_mods,
+        modality_provenance=mod_prov,
+        reconstruction_suitable=recon_suitable,
         model_confidence=model_conf,
         normalised_entropy=norm_entropy,
         warnings=warnings,
